@@ -5,3 +5,6 @@ DB_PASSWORD=
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.5-flash
 FRONTEND_URL=https://your-project.vercel.app
+BREVO_API_KEY=
+EMAIL_FROM=
+APP_BASE_URL=http://localhost:8080

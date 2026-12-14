@@ -127,8 +127,20 @@ public class ActionServlet extends HttpServlet {
               String pw = Validation.password(r.getParameter("newPassword"));
               Sql.update("UPDATE users SET password_hash=? WHERE id=?", Passwords.hash(pw), user);
               r.changeSessionId();
+              SessionRegistry.invalidateOtherSessions(user, r.getSession().getId());
+              SessionRegistry.register(user, r.getSession());
+              var userRows = Sql.query("SELECT email, full_name FROM users WHERE id=? LIMIT 1", user);
+              if (!userRows.isEmpty()) {
+                new EmailService()
+                    .sendPasswordChangedNotificationAsync(
+                        String.valueOf(userRows.getFirst().get("email")),
+                        String.valueOf(userRows.getFirst().get("full_name")),
+                        PasswordResetServlet.resolveBaseUrl(r),
+                        false);
+              }
             } else {
               Sql.update("DELETE FROM users WHERE id=?", user);
+              SessionRegistry.invalidateAllForUser(user);
               r.getSession().invalidate();
             }
           }

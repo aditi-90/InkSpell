@@ -1,6 +1,7 @@
 package com.inkspell.controller;
 
 import com.inkspell.dao.Sql;
+import com.inkspell.service.EmailService;
 import com.inkspell.service.Validation;
 import com.inkspell.util.*;
 import jakarta.servlet.*;
@@ -38,7 +39,9 @@ public class AuthServlet extends HttpServlet {
             "Too many attempts. Please wait 15 minutes before trying again.");
       String email = Validation.email(r.getParameter("email")),
           password = r.getParameter("password");
-      if (r.getServletPath().equals("/register")) {
+      boolean isRegistration = r.getServletPath().equals("/register");
+      String registeredName = null;
+      if (isRegistration) {
         String name = Validation.text(r.getParameter("fullName"), 100, "Full name");
         Validation.password(password);
         if (!java.util.Objects.equals(password, r.getParameter("confirmPassword")))
@@ -48,6 +51,7 @@ public class AuthServlet extends HttpServlet {
             name,
             email,
             Passwords.hash(password));
+        registeredName = name;
       }
       var users =
           Sql.query(
@@ -61,6 +65,11 @@ public class AuthServlet extends HttpServlet {
       r.changeSessionId();
       r.getSession().setAttribute("user", user);
       r.getSession().setAttribute("role", user.get("role"));
+      SessionRegistry.register(((Number) user.get("id")).longValue(), r.getSession());
+      if (isRegistration && registeredName != null) {
+        new EmailService()
+            .sendWelcomeEmailAsync(email, registeredName, PasswordResetServlet.resolveBaseUrl(r));
+      }
       String next = (String) r.getSession().getAttribute("returnTo");
       r.getSession().removeAttribute("returnTo");
       s.sendRedirect(
